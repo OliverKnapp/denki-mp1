@@ -1,3 +1,4 @@
+/* Remove default browser margins/paddings and include borders in element sizes */
 *,
 *::before,
 *::after {
@@ -6,6 +7,7 @@
   padding: 0;
 }
 
+/* White background and full-screen centering */
 html,
 body {
   min-height: 100%;
@@ -20,23 +22,36 @@ body {
   padding: 32px;
 }
 
+/* Container that places both A4 sheets side by side */
 .sheets {
-  --mm: min(calc((100vw - 96px) / 507), calc((100vh - 104px) / 297), 2.2px);
+  /*
+    Scale factor: how many screen pixels represent 1 mm of an A4 sheet.
+    - Horizontal limit: available width (100vw - 96px padding & gap) / combined width (297 + 210 = 507 mm)
+    - Vertical limit:   available height (100vh - 104px padding & label) / tallest sheet (297 mm)
+    - Maximum size:     never larger than 2.2px per mm
+  */
+  --pixels-per-mm: min(
+    calc((100vw - 96px) / 507),
+    calc((100vh - 104px) / 297),
+    2.2px
+  );
+
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 32px;
 }
 
-.sheet-group {
+/* One A4 sheet together with the author's name above it */
+.sheet-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  flex: 0 0 auto;
+  flex-shrink: 0;
 }
 
-.sheet-label {
+.author-name {
   color: #000000;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
@@ -44,37 +59,42 @@ body {
   line-height: 1.2;
 }
 
-.sheet {
+/* White A4 paper box with a thin black border */
+.paper {
   background: #ffffff;
   border: 1px solid #000000;
-  flex: 0 0 auto;
+  flex-shrink: 0;
 }
 
-.sheet--landscape {
-  width: calc(297 * var(--mm));
-  height: calc(210 * var(--mm));
+/* A4 landscape proportions: 297 mm wide, 210 mm high */
+.paper.landscape {
+  width: calc(297 * var(--pixels-per-mm));
+  height: calc(210 * var(--pixels-per-mm));
   aspect-ratio: 297 / 210;
 }
 
-.sheet--portrait {
-  width: calc(210 * var(--mm));
-  height: calc(297 * var(--mm));
+/* A4 portrait proportions: 210 mm wide, 297 mm high */
+.paper.portrait {
+  width: calc(210 * var(--pixels-per-mm));
+  height: calc(297 * var(--pixels-per-mm));
   aspect-ratio: 210 / 297;
 }
 
-.sheet svg {
+/* Let each SVG fill its paper frame completely */
+.paper svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
+/* Stack the two sheets vertically on smaller screens */
 @media (max-width: 720px) {
   body {
     padding: 24px;
   }
 
   .sheets {
-    --mm: min(calc((100vw - 48px) / 297), 2px);
+    --pixels-per-mm: min(calc((100vw - 48px) / 297), 2px);
     flex-direction: column;
     gap: 24px;
   }

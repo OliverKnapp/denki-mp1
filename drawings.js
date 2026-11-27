@@ -1,165 +1,235 @@
-(() => {
-  const SVG_NS = "http://www.w3.org/2000/svg";
-  const STROKE_ATTRS = {
-    fill: "none",
-    stroke: "#000000",
-    "stroke-width": "1.2",
-    "stroke-linejoin": "miter",
-    "stroke-linecap": "square",
-  };
+/*
+  Coordinate system note:
+  In SVG, (0, 0) is the top-left corner of the sheet (measured in millimeters).
+  - Increasing x moves RIGHT
+  - Increasing y moves DOWN (so subtracting moves UP)
+*/
 
-  function createShape(tag, attrs) {
-    const el = document.createElementNS(SVG_NS, tag);
-    for (const [key, value] of Object.entries({ ...STROKE_ATTRS, ...attrs })) {
-      el.setAttribute(key, String(value));
-    }
-    return el;
-  }
+const SVG_NS = "http://www.w3.org/2000/svg";
 
-  function addRect(svg, x, y, width, height) {
-    svg.appendChild(createShape("rect", { x, y, width, height }));
-  }
 
-  function addCircle(svg, cx, cy, r) {
-    svg.appendChild(createShape("circle", { cx, cy, r }));
-  }
+// --- Helper functions for drawing basic shapes ---
 
-  function addPolygon(svg, points) {
-    const serialized = points.map(([x, y]) => `${x},${y}`).join(" ");
-    svg.appendChild(createShape("polygon", { points: serialized }));
-  }
+// Give every shape a black outline and no fill color
+function setStyle(shape) {
+  shape.setAttribute("fill", "none");
+  shape.setAttribute("stroke", "black");
+  shape.setAttribute("stroke-width", "1.2");
+  shape.setAttribute("stroke-linejoin", "miter");
+  shape.setAttribute("stroke-linecap", "square");
+}
 
-  function drawLandscapeFigure(svg) {
-    const W = 297;
-    const s = W / 5;
-    const x0 = 80;
-    const y0 = 30;
+// Draw a rectangle starting at top-left corner (x, y)
+function addRect(svg, x, y, width, height) {
+  const rect = document.createElementNS(SVG_NS, "rect");
+  rect.setAttribute("x", x);
+  rect.setAttribute("y", y);
+  rect.setAttribute("width", width);
+  rect.setAttribute("height", height);
 
-    // 1. Head square in upper-left area
-    addRect(svg, x0, y0, s, s);
+  setStyle(rect);
+  svg.appendChild(rect);
+}
 
-    // 2. Left and right equal triangles touching full side edges of square
-    const hEar = 0.55 * s;
-    const yMid = y0 + s / 2;
-    addPolygon(svg, [
-      [x0, y0],
-      [x0, y0 + s],
-      [x0 - hEar, yMid],
-    ]);
-    addPolygon(svg, [
-      [x0 + s, y0],
-      [x0 + s, y0 + s],
-      [x0 + s + hEar, yMid],
-    ]);
+// Draw a square starting at top-left corner (x, y)
+function addSquare(svg, x, y, size) {
+  addRect(svg, x, y, size, size);
+}
 
-    // 3. Two equal eye circles in upper third of square
-    const dEye = s / 4;
-    const rEye = dEye / 2;
-    const yEye = y0 + 0.25 * s;
-    addCircle(svg, x0 + 0.325 * s, yEye, rEye);
-    addCircle(svg, x0 + 0.675 * s, yEye, rEye);
+// Draw a circle centered at (centerX, centerY)
+function addCircle(svg, centerX, centerY, radius) {
+  const circle = document.createElementNS(SVG_NS, "circle");
+  circle.setAttribute("cx", centerX);
+  circle.setAttribute("cy", centerY);
+  circle.setAttribute("r", radius);
 
-    // 4. Small downward-pointing nose triangle below the eyes
-    const wNose = dEye;
-    const hNose = 0.27 * s;
-    const yNoseTop = y0 + 0.48 * s;
-    const xCenter = x0 + s / 2;
-    addPolygon(svg, [
-      [xCenter - wNose / 2, yNoseTop],
-      [xCenter + wNose / 2, yNoseTop],
-      [xCenter, yNoseTop + hNose],
-    ]);
+  setStyle(circle);
+  svg.appendChild(circle);
+}
 
-    // 5. Body rectangle starting at midpoint of square's bottom edge
-    const xBody = x0 + s / 2;
-    const yBody = y0 + s;
-    const wBody = 2 * s;
-    const hBody = s;
-    addRect(svg, xBody, yBody, wBody, hBody);
+// Draw a triangle from three corner points: (x1, y1), (x2, y2), (x3, y3)
+function addTriangle(svg, x1, y1, x2, y2, x3, y3) {
+  const triangle = document.createElementNS(SVG_NS, "polygon");
 
-    // 6. Two equal leg squares below body rectangle (flush left & flush right)
-    const sLeg = wBody / 4;
-    const yLeg = yBody + hBody;
-    addRect(svg, xBody, yLeg, sLeg, sLeg);
-    addRect(svg, xBody + wBody - sLeg, yLeg, sLeg, sLeg);
+  const corner1 = x1 + "," + y1;
+  const corner2 = x2 + "," + y2;
+  const corner3 = x3 + "," + y3;
+  triangle.setAttribute("points", corner1 + " " + corner2 + " " + corner3);
 
-    // 7. Narrow vertical tail rectangle centered on top-right corner of body
-    const wTail = wBody / 5;
-    const hTail = hBody;
-    addRect(
-      svg,
-      xBody + wBody - wTail / 2,
-      yBody - hTail / 2,
-      wTail,
-      hTail
-    );
-  }
+  setStyle(triangle);
+  svg.appendChild(triangle);
+}
 
-  function drawPortraitFigure(svg) {
-    const W = 210;
-    const cx = W / 2;
 
-    // 1. Bottom circle centered in lower third
-    const d1 = 94;
-    const r1 = d1 / 2;
-    const cy1 = 290 - r1;
-    addCircle(svg, cx, cy1, r1);
+// --- Drawing 1: Dog (Vivien Kreiter, A4 landscape: 297 x 210 mm) ---
 
-    // 2. Middle circle (3/4 of bottom circle)
-    const d2 = (3 / 4) * d1;
-    const r2 = d2 / 2;
-    const cy2 = cy1 - r1 - r2;
-    addCircle(svg, cx, cy2, r2);
+function drawDog(svg) {
+  const pageWidth = 297;
+  const headSize = pageWidth / 5;
+  const headX = 80;
+  const headY = 30;
+  const headCenterX = headX + headSize / 2;
+  const headMiddleY = headY + headSize / 2;
 
-    // 3. Top circle (3/4 of middle circle)
-    const d3 = (3 / 4) * d2;
-    const r3 = d3 / 2;
-    const cy3 = cy2 - r2 - r3;
-    addCircle(svg, cx, cy3, r3);
+  // 1. Head square
+  addSquare(svg, headX, headY, headSize);
 
-    // 4. Two adjacent hat-brim squares touching top of top circle
-    const sBrim = d3 / 2;
-    const yBrim = cy3 - r3 - sBrim;
-    addRect(svg, cx - sBrim, yBrim, sBrim, sBrim);
-    addRect(svg, cx, yBrim, sBrim, sBrim);
+  // 2. Two equal triangles on the left and right sides of the head (ears)
+  const earLength = 0.55 * headSize;
 
-    // 5. Top hat square centered above the two brim squares
-    const sTop = (2 / 3) * d3;
-    const yTop = yBrim - sTop;
-    addRect(svg, cx - sTop / 2, yTop, sTop, sTop);
+  // Left ear
+  addTriangle(
+    svg,
+    headX, headY,
+    headX, headY + headSize,
+    headX - earLength, headMiddleY
+  );
 
-    // 6. Two eye circles in upper third of top circle with equal horizontal gaps
-    const dEye = d3 / 10;
-    const rEye = dEye / 2;
-    const yEye = cy3 - 0.5 * r3;
-    const halfChord = Math.sqrt(r3 * r3 - (yEye - cy3) * (yEye - cy3));
-    const chord = 2 * halfChord;
-    const gap = (chord - 2 * dEye) / 3;
-    const dx = gap / 2 + rEye;
-    addCircle(svg, cx - dx, yEye, rEye);
-    addCircle(svg, cx + dx, yEye, rEye);
+  // Right ear
+  addTriangle(
+    svg,
+    headX + headSize, headY,
+    headX + headSize, headY + headSize,
+    headX + headSize + earLength, headMiddleY
+  );
 
-    // 7. Right-pointing nose triangle whose base is centered at top circle's center
-    const b = d3 / 3;
-    const leg = 2 * b;
-    const hNose = Math.sqrt(leg * leg - (b / 2) * (b / 2));
-    addPolygon(svg, [
-      [cx, cy3 - b / 2],
-      [cx, cy3 + b / 2],
-      [cx + hNose, cy3],
-    ]);
-  }
+  // 3. Two equal eye circles in the upper part of the head
+  const eyeDiameter = headSize / 4;
+  const eyeRadius = eyeDiameter / 2;
+  const eyeY = headY + 0.25 * headSize;
 
-  function render() {
-    const landscapeSvg = document.getElementById("figure-landscape");
-    const portraitSvg = document.getElementById("figure-portrait");
-    if (landscapeSvg) drawLandscapeFigure(landscapeSvg);
-    if (portraitSvg) drawPortraitFigure(portraitSvg);
-  }
+  // Placed symmetrically around the horizontal center (0.5 ± 0.175)
+  const leftEyeX = headX + 0.325 * headSize;
+  const rightEyeX = headX + 0.675 * headSize;
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", render);
-  } else {
-    render();
-  }
-})();
+  addCircle(svg, leftEyeX, eyeY, eyeRadius);
+  addCircle(svg, rightEyeX, eyeY, eyeRadius);
+
+  // 4. Small downward-pointing triangle below the eyes (nose)
+  const noseWidth = eyeDiameter;
+  const noseHeight = 0.27 * headSize;
+  const noseTopY = headY + 0.48 * headSize;
+
+  addTriangle(
+    svg,
+    headCenterX - noseWidth / 2, noseTopY,
+    headCenterX + noseWidth / 2, noseTopY,
+    headCenterX, noseTopY + noseHeight
+  );
+
+  // 5. Large body rectangle starting at the bottom-center of the head
+  const bodyX = headCenterX;
+  const bodyY = headY + headSize;
+  const bodyWidth = 2 * headSize;
+  const bodyHeight = headSize;
+
+  addRect(svg, bodyX, bodyY, bodyWidth, bodyHeight);
+
+  // 6. Two equal leg squares below the body (flush left and flush right)
+  const legSize = bodyWidth / 4;
+  const legY = bodyY + bodyHeight;
+  const leftLegX = bodyX;
+  const rightLegX = bodyX + bodyWidth - legSize;
+
+  addSquare(svg, leftLegX, legY, legSize);
+  addSquare(svg, rightLegX, legY, legSize);
+
+  // 7. Narrow vertical tail rectangle centered on the top-right corner of the body
+  const tailWidth = bodyWidth / 5;
+  const tailHeight = bodyHeight;
+  const tailX = bodyX + bodyWidth - tailWidth / 2;
+  const tailY = bodyY - tailHeight / 2;
+
+  addRect(svg, tailX, tailY, tailWidth, tailHeight);
+}
+
+
+// --- Drawing 2: Snowman (Oliver Knapp, A4 portrait: 210 x 297 mm) ---
+
+function drawSnowman(svg) {
+  const pageWidth = 210;
+  const centerX = pageWidth / 2;
+
+  // 1. Bottom circle centered near the bottom of the page (7 mm margin from y = 297)
+  const bottomDiameter = 94;
+  const bottomRadius = bottomDiameter / 2;
+  const bottomY = 290 - bottomRadius;
+
+  addCircle(svg, centerX, bottomY, bottomRadius);
+
+  // 2. Middle circle (3/4 of bottom circle), touching the top of the bottom circle
+  const middleDiameter = (3 / 4) * bottomDiameter;
+  const middleRadius = middleDiameter / 2;
+  const middleY = bottomY - bottomRadius - middleRadius;
+
+  addCircle(svg, centerX, middleY, middleRadius);
+
+  // 3. Top circle (3/4 of middle circle), touching the top of the middle circle
+  const topDiameter = (3 / 4) * middleDiameter;
+  const topRadius = topDiameter / 2;
+  const topY = middleY - middleRadius - topRadius;
+
+  addCircle(svg, centerX, topY, topRadius);
+
+  // 4. Two adjacent squares forming the hat brim directly above the top circle
+  const brimSize = topDiameter / 2;
+  const brimY = topY - topRadius - brimSize;
+
+  addSquare(svg, centerX - brimSize, brimY, brimSize);
+  addSquare(svg, centerX, brimY, brimSize);
+
+  // 5. Top hat square centered above the two brim squares
+  const hatSize = (2 / 3) * topDiameter;
+  const hatX = centerX - hatSize / 2;
+  const hatY = brimY - hatSize;
+
+  addSquare(svg, hatX, hatY, hatSize);
+
+  // 6. Two small eye circles in the upper part of the top circle with equal horizontal gaps
+  const eyeDiameter = topDiameter / 10;
+  const eyeRadius = eyeDiameter / 2;
+  const eyeY = topY - 0.5 * topRadius;
+
+  // Use the Pythagorean theorem to find how wide the circle is at eye height
+  const verticalDistance = eyeY - topY;
+  const halfWidthAtEyeLevel = Math.sqrt(
+    topRadius * topRadius - verticalDistance * verticalDistance
+  );
+  const circleWidthAtEyeLevel = 2 * halfWidthAtEyeLevel;
+
+  // Split the leftover horizontal space into 3 equal gaps (left, middle, right)
+  const gap = (circleWidthAtEyeLevel - 2 * eyeDiameter) / 3;
+  const eyeOffset = gap / 2 + eyeRadius;
+
+  addCircle(svg, centerX - eyeOffset, eyeY, eyeRadius);
+  addCircle(svg, centerX + eyeOffset, eyeY, eyeRadius);
+
+  // 7. Right-pointing nose triangle whose base sits vertically in the center of the top circle
+  const noseBase = topDiameter / 3;
+  const noseSide = 2 * noseBase;
+  const halfBase = noseBase / 2;
+
+  // Use the Pythagorean theorem to find how far the tip extends to the right
+  const noseLength = Math.sqrt(noseSide * noseSide - halfBase * halfBase);
+
+  addTriangle(
+    svg,
+    centerX, topY - halfBase,
+    centerX, topY + halfBase,
+    centerX + noseLength, topY
+  );
+}
+
+
+// --- Run both drawings ---
+
+const dogSvg = document.getElementById("dog-drawing");
+const snowmanSvg = document.getElementById("snowman-drawing");
+
+if (dogSvg) {
+  drawDog(dogSvg);
+}
+
+if (snowmanSvg) {
+  drawSnowman(snowmanSvg);
+}
